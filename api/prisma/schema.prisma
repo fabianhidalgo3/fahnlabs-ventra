@@ -48,10 +48,12 @@ model Category {
   business   Business @relation(fields: [businessId], references: [id])
   businessId String
   id         String      @id @default(uuid())
-  name       String      @unique
+  name       String
   products   Product[]
   promotions Promotion[]
   createdAt  DateTime    @default(now())
+
+  @@unique([businessId, name])
 }
 
 model Product {

@@ -14,9 +14,6 @@ ALTER TABLE "CashSession" ADD COLUMN     "businessId" TEXT NOT NULL DEFAULT 'b00
 ALTER TABLE "Category" ADD COLUMN     "businessId" TEXT NOT NULL DEFAULT 'b0000000-0000-0000-0000-000000000001';
 
 -- AlterTable
-ALTER TABLE "Customer" ADD COLUMN     "businessId" TEXT NOT NULL DEFAULT 'b0000000-0000-0000-0000-000000000001';
-
--- AlterTable
 ALTER TABLE "InventoryCount" ADD COLUMN     "businessId" TEXT NOT NULL DEFAULT 'b0000000-0000-0000-0000-000000000001';
 
 -- AlterTable
@@ -83,8 +80,7 @@ ALTER TABLE "PurchaseDoc" ADD CONSTRAINT "PurchaseDoc_businessId_fkey" FOREIGN K
 -- AddForeignKey
 ALTER TABLE "Promotion" ADD CONSTRAINT "Promotion_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
-ALTER TABLE "Customer" ADD CONSTRAINT "Customer_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+-- (Customer se crea en la migración posterior "fiado", ya con businessId)
 
 
 
@@ -93,7 +89,6 @@ ALTER TABLE "Customer" ADD CONSTRAINT "Customer_businessId_fkey" FOREIGN KEY ("b
 -- quitar defaults de backfill (los nuevos registros deben declarar negocio)
 ALTER TABLE "CashSession" ALTER COLUMN "businessId" DROP DEFAULT;
 ALTER TABLE "Category" ALTER COLUMN "businessId" DROP DEFAULT;
-ALTER TABLE "Customer" ALTER COLUMN "businessId" DROP DEFAULT;
 ALTER TABLE "InventoryCount" ALTER COLUMN "businessId" DROP DEFAULT;
 ALTER TABLE "Product" ALTER COLUMN "businessId" DROP DEFAULT;
 ALTER TABLE "Promotion" ALTER COLUMN "businessId" DROP DEFAULT;
