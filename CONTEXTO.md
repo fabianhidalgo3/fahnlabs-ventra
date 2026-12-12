@@ -1,7 +1,7 @@
 # Ventra — Hoja de contexto
 
 Sistema de ventas multinegocio (POS para minimarkets) de **FHAN Labs**.
-Fecha de este snapshot: 2026-10-13.
+Fecha de este snapshot: 2026-12-09 (rama `001-seguridad-produccion`: endurecimiento de seguridad + E2E 99/99).
 
 ## Stack
 
@@ -46,8 +46,28 @@ cd web && npm install
 npx ng serve --port 4310 --proxy-config proxy.conf.json --host 0.0.0.0
 ```
 
-Seeds opcionales en `api/prisma/`: `seed-users.js`, `seed-promos.js`,
-`seed-products-masivo.js` (500 productos), `seed-imagenes-reales.js`
+### Producción (variables de entorno de la API)
+
+| Variable | Valor |
+|---|---|
+| `JWT_SECRET` | aleatorio, 32+ caracteres (`openssl rand -hex 32`); sin él la API no arranca |
+| `TZ` | `America/Santiago` (reportes y filtros por día usan fecha local) |
+| `CORS_ORIGIN` | dominio(s) del panel, separados por coma |
+| `TRUST_PROXY` | `1` si va detrás de nginx/Cloudflare (límite de peticiones por IP real) |
+| `MAX_DESCUENTO_VENDEDOR_PCT` | tope de descuento manual del vendedor (por defecto 10) |
+| `UPLOADS_DIR` | carpeta persistente de boletas, fotos y guías (respaldar) |
+| `WHATSAPP_ENABLED` | `false` si no se usa el bot (sesión única, solo SUPERADMIN) |
+
+Primer despliegue: `npx prisma migrate deploy`, luego
+`ADMIN_EMAIL=… ADMIN_PASSWORD=… BUSINESS_NAME=… node prisma/create-admin.js`, y si hay
+boletas antiguas `node prisma/fix-boleta-paths.js` (las renombra con UUID). Los negocios
+y sus usuarios se crean desde `/negocios` (SUPERADMIN). Contraseñas: mínimo 8.
+
+El puerto 5433 hoy lo usa `fahnlabs-ev-chargers-db`.
+
+`seed.js` (solo desarrollo; se niega con `NODE_ENV=production`) crea el negocio demo
+"FHAN Market" con admin, vendedor, productos, lotes, 2 ofertas y ventas. Opcionales
+sobre ese negocio: `seed-products-masivo.js` (500 productos), `seed-imagenes-reales.js`
 (fotos reales desde Open Food Facts, lento: 6,5 s por request).
 
 ## Usuarios demo
@@ -95,3 +115,5 @@ exponer la app públicamente.**
 - Repo git local sin remoto (ofrecido push a GitHub privado, sin confirmar).
 - Categorías duplicadas "Aseo" vs "Aseo y Hogar" (merge pendiente).
 - Contraseñas demo sin rotar.
+- Servir boletas/fotos con autenticación (hoy: nombre UUID no adivinable).
+- N° de venta y folio de boleta son globales; al integrar SII, folios (CAF) por negocio.
