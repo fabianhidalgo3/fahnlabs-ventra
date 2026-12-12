@@ -26,6 +26,11 @@ services:
       DATABASE_URL: postgresql://ventra:${DB_PASSWORD}@db:5432/ventra?schema=public
       JWT_SECRET: ${JWT_SECRET:?define JWT_SECRET in .env}
       WHATSAPP_ENABLED: "false"
+      TZ: America/Santiago
+      # Proxies delante de la API: nginx (1); en el servidor Caddy + nginx (2)
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      MAX_DESCUENTO_VENDEDOR_PCT: ${MAX_DESCUENTO_VENDEDOR_PCT:-10}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       BUSINESS_NAME: ${BUSINESS_NAME:-}
