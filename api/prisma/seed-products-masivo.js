@@ -37,10 +37,19 @@ const SURTIDO = [
 async function main() {
   await mkdir(UPLOADS, { recursive: true });
 
+  // Negocio demo (creado por seed.js)
+  const biz = await prisma.business.findFirst({ where: { name: 'FHAN Market' } });
+  if (!biz) throw new Error('Primero corre node prisma/seed.js');
+  const businessId = biz.id;
+
   // Categorías
   const cats = {};
   for (const [name] of SURTIDO) {
-    cats[name] = await prisma.category.upsert({ where: { name }, update: {}, create: { name } });
+    cats[name] = await prisma.category.upsert({
+      where: { businessId_name: { businessId, name } },
+      update: {},
+      create: { businessId, name },
+    });
   }
 
   const existentes = await prisma.product.count();
@@ -64,6 +73,7 @@ async function main() {
     const stock = rnd(0, 120); // algunos en 0 para ver el deshabilitado del POS
     const p = await prisma.product.create({
       data: {
+        businessId,
         name: nombre,
         sku: `SKU-M${String(seq).padStart(5, '0')}`,
         barcode: ean13(seq),

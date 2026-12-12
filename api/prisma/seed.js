@@ -1,26 +1,43 @@
-/* Seed de datos de ejemplo para Ventra */
+/*
+ * Datos de DEMO para desarrollo: negocio "FHAN Market" con admin, vendedor, productos,
+ * lotes, promociones y ~120 ventas de los últimos 30 días. No corre en producción.
+ * Uso: node prisma/seed.js
+ */
 const { PrismaClient } = require('@prisma/client');
+const bcrypt = require('bcryptjs');
 const prisma = new PrismaClient();
+
+if (process.env.NODE_ENV === 'production') {
+  console.error('seed.js crea usuarios demo: no se ejecuta con NODE_ENV=production');
+  process.exit(1);
+}
 
 function ean13(seq) {
   const base = '200' + String(seq).padStart(9, '0');
-  const digits = base.split('').map(Number);
-  const check =
-    (10 - (digits.reduce((s, d, i) => s + d * (i % 2 === 0 ? 1 : 3), 0) % 10)) %
-    10;
-  return base + check;
+  const sum = base.split('').reduce((s, d, i) => s + Number(d) * (i % 2 === 0 ? 1 : 3), 0);
+  return base + ((10 - (sum % 10)) % 10);
 }
 
 async function main() {
-  const existing = await prisma.product.count();
-  if (existing > 0) {
-    console.log('Ya hay datos, seed omitido.');
+  if (await prisma.business.findFirst({ where: { name: 'FHAN Market' } })) {
+    console.log('El negocio demo ya existe, seed omitido.');
     return;
+  }
+  const biz = await prisma.business.create({ data: { name: 'FHAN Market' } });
+  const businessId = biz.id;
+
+  for (const u of [
+    { name: 'Admin Demo', email: 'admin@fhanlabs.cl', role: 'ADMIN', password: 'admin123' },
+    { name: 'Vendedor Demo', email: 'vendedor@fhanlabs.cl', role: 'VENDEDOR', password: 'vendedor123' },
+  ]) {
+    await prisma.user.create({
+      data: { businessId, name: u.name, email: u.email, role: u.role, passwordHash: await bcrypt.hash(u.password, 10) },
+    });
   }
 
   const cats = {};
   for (const name of ['Abarrotes', 'Lácteos', 'Bebidas', 'Panadería', 'Aseo']) {
-    cats[name] = await prisma.category.create({ data: { name } });
+    cats[name] = await prisma.category.create({ data: { businessId, name } });
   }
 
   const productDefs = [
@@ -38,72 +55,62 @@ async function main() {
     ['Huevos Docena', 'Abarrotes', 3990, 3000, 40, 10, 18],
   ];
 
-  let seq = 1;
   const products = [];
-  for (const [name, cat, price, cost, stock, minStock, shelfDays] of productDefs) {
-    const p = await prisma.product.create({
-      data: {
-        name,
-        sku: 'SKU-' + String(seq).padStart(4, '0'),
-        barcode: ean13(seq),
-        price,
-        cost,
-        stock,
-        minStock,
-        categoryId: cats[cat].id,
-      },
-    });
-    // Dos lotes por producto: uno próximo a vencer, otro más lejano
-    await prisma.productBatch.create({
-      data: {
-        productId: p.id,
-        lotCode: `L-${String(seq).padStart(3, '0')}A`,
-        quantity: Math.ceil(stock / 2),
-        expiresAt: new Date(Date.now() + Math.min(shelfDays, 3 + seq) * 86400000),
-      },
-    });
-    await prisma.productBatch.create({
-      data: {
-        productId: p.id,
-        lotCode: `L-${String(seq).padStart(3, '0')}B`,
-        quantity: Math.floor(stock / 2),
-        expiresAt: new Date(Date.now() + shelfDays * 86400000),
-      },
-    });
-    products.push(p);
-    seq++;
+  for (const [i, [name, cat, price, cost, stock, minStock, shelfDays]] of productDefs.entries()) {
+    const seq = i + 1;
+    const lot = String(seq).padStart(3, '0');
+    products.push(
+      await prisma.product.create({
+        data: {
+          businessId, name, price, cost, stock, minStock,
+          sku: 'SKU-' + String(seq).padStart(4, '0'),
+          barcode: ean13(seq),
+          categoryId: cats[cat].id,
+          // Dos lotes: uno próximo a vencer y otro más lejano
+          batches: {
+            create: [
+              { lotCode: `L-${lot}A`, quantity: Math.ceil(stock / 2), expiresAt: new Date(Date.now() + Math.min(shelfDays, 3 + seq) * 86400000) },
+              { lotCode: `L-${lot}B`, quantity: Math.floor(stock / 2), expiresAt: new Date(Date.now() + shelfDays * 86400000) },
+            ],
+          },
+        },
+      }),
+    );
   }
+
+  await prisma.promotion.create({ data: { businessId, name: 'Lácteos -10%', type: 'PORCENTAJE', percent: 10, categoryId: cats['Lácteos'].id } });
+  const cola = products.find((p) => p.name === 'Bebida Cola 1.5L');
+  await prisma.promotion.create({
+    data: { businessId, name: 'Bebida Cola 3×$5.000', type: 'PACK_PRECIO', packQty: 3, packPrice: 5000, products: { create: [{ productId: cola.id }] } },
+  });
 
   // Ventas de los últimos 30 días para alimentar reportes
   const payments = ['EFECTIVO', 'DEBITO', 'CREDITO', 'TRANSFERENCIA'];
+  let ventas = 0;
   for (let day = 30; day >= 0; day--) {
-    const nSales = 2 + Math.floor(Math.random() * 5);
-    for (let v = 0; v < nSales; v++) {
+    for (let v = 0, n = 2 + Math.floor(Math.random() * 5); v < n; v++) {
       const date = new Date(Date.now() - day * 86400000);
       date.setHours(9 + Math.floor(Math.random() * 11), Math.floor(Math.random() * 60));
-      const nItems = 1 + Math.floor(Math.random() * 4);
-      const chosen = [...products].sort(() => 0.5 - Math.random()).slice(0, nItems);
+      const chosen = [...products].sort(() => 0.5 - Math.random()).slice(0, 1 + Math.floor(Math.random() * 4));
       const lines = chosen.map((p) => {
-        const qty = 1 + Math.floor(Math.random() * 3);
-        return { productId: p.id, quantity: qty, unitPrice: p.price, total: Number(p.price) * qty };
+        const quantity = 1 + Math.floor(Math.random() * 3);
+        return { productId: p.id, quantity, unitPrice: p.price, total: Number(p.price) * quantity };
       });
-      const total = lines.reduce((s, l) => s + Number(l.total), 0);
+      const total = lines.reduce((s, l) => s + l.total, 0);
       const neto = Math.round(total / 1.19);
       await prisma.sale.create({
         data: {
-          subtotal: neto,
-          tax: total - neto,
-          total,
+          businessId, subtotal: neto, tax: total - neto, total, createdAt: date,
           payment: payments[Math.floor(Math.random() * payments.length)],
-          createdAt: date,
           items: { create: lines },
           boleta: { create: { createdAt: date } },
         },
       });
+      ventas++;
     }
   }
 
-  console.log(`Seed listo: ${products.length} productos, categorías, lotes y ~120 ventas.`);
+  console.log(`Seed listo: FHAN Market, admin@fhanlabs.cl / vendedor@fhanlabs.cl, ${products.length} productos, 2 ofertas, ${ventas} ventas.`);
 }
 
 main()
