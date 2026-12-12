@@ -68,6 +68,7 @@ import { PageHeaderComponent } from '../../shared/components/ventra/page-header.
                 </span>
                 <p class="mt-3 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Efectivo esperado</p>
                 <p class="text-xl font-bold text-success-600">{{ clp(summary!.expectedCash ?? 0) }}</p>
+                @if (summary!.abonosFiado) { <p class="text-xs text-gray-500">incluye abonos de fiado {{ clp(summary!.abonosFiado) }}</p> }
               </div>
               <div class="rounded-xl bg-gray-50 p-4 dark:bg-gray-800/60">
                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-500 dark:bg-brand-500/15">

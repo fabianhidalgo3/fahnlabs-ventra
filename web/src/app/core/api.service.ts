@@ -356,6 +356,7 @@ export interface CashSummary {
   byPayment?: Record<string, { ventas: number; total: number }>;
   totalVentas?: number;
   ventas?: number;
+  abonosFiado?: number;
   expectedCash?: number;
 }
 

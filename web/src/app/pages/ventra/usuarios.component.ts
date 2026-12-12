@@ -35,7 +35,7 @@ interface AppUser {
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <input [(ngModel)]="form.name" placeholder="Nombre *" class="h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
           <input [(ngModel)]="form.email" [disabled]="!!editing" placeholder="Email *" type="email" class="h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
-          <input [(ngModel)]="form.password" [placeholder]="editing ? 'Nueva contraseña (opcional)' : 'Contraseña * (mín. 6)'" type="password" class="h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+          <input [(ngModel)]="form.password" [placeholder]="editing ? 'Nueva contraseña (opcional)' : 'Contraseña * (mín. 8)'" type="password" class="h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
           <select [(ngModel)]="form.role" class="h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
             <option value="VENDEDOR">Vendedor</option>
             <option value="ADMIN">Administrador</option>
@@ -207,10 +207,10 @@ export class VentraUsuariosComponent implements OnInit {
     if ((this.form.name?.trim().length ?? 0) < 2) e.push('Nombre: mínimo 2 caracteres');
     if (!this.editing && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.email ?? ''))
       e.push('Email con formato válido (nombre@dominio.cl)');
-    if (!this.editing && (this.form.password?.length ?? 0) < 6)
-      e.push('Contraseña: mínimo 6 caracteres');
-    if (this.editing && this.form.password && this.form.password.length < 6)
-      e.push('La nueva contraseña debe tener mínimo 6 caracteres');
+    if (!this.editing && (this.form.password?.length ?? 0) < 8)
+      e.push('Contraseña: mínimo 8 caracteres');
+    if (this.editing && this.form.password && this.form.password.length < 8)
+      e.push('La nueva contraseña debe tener mínimo 8 caracteres');
     return e;
   }
 

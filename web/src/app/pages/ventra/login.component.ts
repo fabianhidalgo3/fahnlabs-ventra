@@ -20,11 +20,11 @@ import { AuthService } from '../../core/auth.service';
 
         <form (ngSubmit)="submit()">
           <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Email</label>
-          <input [(ngModel)]="email" name="email" type="email" required placeholder="admin@fhanlabs.cl"
+          <input [(ngModel)]="email" name="email" type="email" required autocomplete="username" maxlength="254" placeholder="admin@fhanlabs.cl"
             class="mb-4 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 focus:border-brand-300 focus:outline-none dark:border-gray-700 dark:text-white/90" />
 
           <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400">Contraseña</label>
-          <input [(ngModel)]="password" name="password" type="password" required placeholder="••••••••"
+          <input [(ngModel)]="password" name="password" type="password" required autocomplete="current-password" maxlength="128" placeholder="••••••••"
             class="mb-4 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 focus:border-brand-300 focus:outline-none dark:border-gray-700 dark:text-white/90" />
 
           @if (error) { <p class="mb-3 text-sm text-error-600">{{ error }}</p> }
@@ -52,6 +52,8 @@ export class VentraLoginComponent {
   ) {}
 
   submit() {
+    if (this.loading) return;
+    this.email = this.email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email)) {
       this.error = 'Ingresa un email válido (nombre@dominio.cl)';
       return;
@@ -66,7 +68,11 @@ export class VentraLoginComponent {
       // El vendedor aterriza directo en la caja
       next: () => this.router.navigate([this.auth.isAdmin ? '/' : '/pos']),
       error: (e) => {
-        this.error = e?.error?.message ?? 'No se pudo iniciar sesión';
+        this.error =
+          e?.status === 429 ? 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.'
+          : e?.status === 0 ? 'Sin conexión con el servidor'
+          : e?.status === 401 ? 'Email o contraseña incorrectos'
+          : 'No se pudo iniciar sesión';
         this.loading = false;
       },
     });

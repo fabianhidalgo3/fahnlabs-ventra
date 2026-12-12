@@ -2,6 +2,7 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService, whatsappUrl } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { PageHeaderComponent } from '../../shared/components/ventra/page-header.component';
 
 interface ChatMsg {
@@ -76,6 +77,7 @@ interface ChatMsg {
           </a>
         }
 
+        @if (auth.isSuper) {
         <div class="mt-6 border-t border-gray-100 pt-5 dark:border-gray-800">
           <h3 class="mb-2 text-lg font-semibold text-gray-800 dark:text-white/90">🤖 Bot de WhatsApp</h3>
           @switch (wa?.status) {
@@ -101,6 +103,7 @@ interface ChatMsg {
             Reiniciar conexión
           </button>
         </div>
+        }
       </div>
     </div>
   `,
@@ -115,9 +118,10 @@ export class VentraAsistenteComponent implements OnInit, OnDestroy {
   wa?: { status: string; qrDataUrl: string | null; numero: string | null; lastError: string | null };
   private waTimer?: ReturnType<typeof setInterval>;
 
-  constructor(private api: ApiService) {}
+  constructor(private api: ApiService, public auth: AuthService) {}
 
   ngOnInit() {
+    if (!this.auth.isSuper) return; // el bot de WhatsApp es solo de SUPERADMIN
     this.pollWa();
     this.waTimer = setInterval(() => this.pollWa(), 5000);
   }

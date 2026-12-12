@@ -52,7 +52,7 @@ interface ApiError {
             <input [(ngModel)]="form.adminEmail" type="email" placeholder="admin@negocio.cl" class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white/90" />
           </div>
           <div>
-            <label class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">Contraseña * (mín. 6)</label>
+            <label class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">Contraseña * (mín. 8)</label>
             <input [(ngModel)]="form.adminPassword" type="password" placeholder="••••••" class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white/90" />
           </div>
         </div>
@@ -128,7 +128,7 @@ interface ApiError {
               <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <input [(ngModel)]="userForm.name" placeholder="Nombre" class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white/90" />
                 <input [(ngModel)]="userForm.email" type="email" placeholder="Email" class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white/90" />
-                <input [(ngModel)]="userForm.password" type="password" placeholder="Contraseña (mín. 6)" class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white/90" />
+                <input [(ngModel)]="userForm.password" type="password" placeholder="Contraseña (mín. 8)" class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white/90" />
                 <select [(ngModel)]="userForm.role" class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white/90">
                   <option value="VENDEDOR">Vendedor</option>
                   <option value="ADMIN">Administrador</option>
@@ -217,8 +217,8 @@ export class VentraNegociosComponent implements OnInit {
       e.push('Nombre del administrador: mínimo 2 caracteres');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.adminEmail ?? ''))
       e.push('Email del administrador con formato válido (nombre@dominio.cl)');
-    if ((this.form.adminPassword?.length ?? 0) < 6)
-      e.push('Contraseña del administrador: mínimo 6 caracteres');
+    if ((this.form.adminPassword?.length ?? 0) < 8)
+      e.push('Contraseña del administrador: mínimo 8 caracteres');
     return e;
   }
 
@@ -260,7 +260,7 @@ export class VentraNegociosComponent implements OnInit {
     if ((this.userForm.name?.trim().length ?? 0) < 2) e.push('Nombre: mínimo 2 caracteres');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.userForm.email ?? ''))
       e.push('Email con formato válido (nombre@dominio.cl)');
-    if ((this.userForm.password?.length ?? 0) < 6) e.push('Contraseña: mínimo 6 caracteres');
+    if ((this.userForm.password?.length ?? 0) < 8) e.push('Contraseña: mínimo 8 caracteres');
     return e;
   }
 
