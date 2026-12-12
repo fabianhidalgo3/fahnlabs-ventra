@@ -36,6 +36,11 @@ services:
       BUSINESS_NAME: ${BUSINESS_NAME:-}
     volumes:
       - uploads:/app/uploads
+    # Nombre único: en el servidor el panel también está en la red compartida de Caddy,
+    # donde "api" resuelve a la API de otro proyecto.
+    networks:
+      default:
+        aliases: [ventra-api]
     depends_on:
       db:
         condition: service_healthy
