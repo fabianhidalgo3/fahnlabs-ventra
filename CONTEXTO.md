@@ -65,6 +65,13 @@ y sus usuarios se crean desde `/negocios` (SUPERADMIN). Contraseñas: mínimo 8.
 
 El puerto 5433 hoy lo usa `fahnlabs-ev-chargers-db`.
 
+**Servidor (`tcgserver`, `/opt/ventra`)**: `bash scripts/deploy.sh` despliega `origin/main`.
+`.env` del servidor incluye `TRUST_PROXY=2` (Caddy + nginx) y `CORS_ORIGIN`. El panel
+comparte la red `emob_default` con otros proyectos: por eso nginx apunta a `ventra-api`
+(en esa red `api` es la API de ev-chargers). Respaldo diario 03:30 (`/usr/local/bin/ventra-backup`,
+cron `/etc/cron.d/ventra-backup`) a `/opt/backups/ventra`, 14 días: base + uploads.
+Restaurar: `gunzip -c db-….sql.gz | docker exec -i ventra-db-1 psql -U ventra -d ventra`.
+
 `seed.js` (solo desarrollo; se niega con `NODE_ENV=production`) crea el negocio demo
 "FHAN Market" con admin, vendedor, productos, lotes, 2 ofertas y ventas. Opcionales
 sobre ese negocio: `seed-products-masivo.js` (500 productos), `seed-imagenes-reales.js`
