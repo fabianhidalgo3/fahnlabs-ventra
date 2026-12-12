@@ -80,7 +80,15 @@ export class ProductsService {
     return p;
   }
 
+  /** La categoría de un producto debe ser del mismo negocio. */
+  private async assertCategory(biz: string, categoryId?: string | null) {
+    if (!categoryId) return;
+    const cat = await this.prisma.category.findFirst({ where: { id: categoryId, businessId: biz } });
+    if (!cat) throw new NotFoundException('Categoría no encontrada');
+  }
+
   async create(biz: string, dto: CreateProductDto) {
+    await this.assertCategory(biz, dto.categoryId);
     const sku = dto.sku ?? 'SKU-' + randomUUID().slice(0, 8).toUpperCase();
     const barcode = dto.barcode ?? this.genBarcode();
     return this.prisma.product.create({
@@ -98,20 +106,22 @@ export class ProductsService {
 
   async update(biz: string, id: string, dto: UpdateProductDto) {
     const prev = await this.get(biz, id);
+    await this.assertCategory(biz, dto.categoryId);
+    const newPrice = dto.price != null ? Math.round(dto.price) : undefined;
     const updated = await this.prisma.product.update({
       where: { id },
       data: {
         ...dto,
-        price: dto.price != null ? Math.round(dto.price) : undefined,
+        price: newPrice,
         cost: dto.cost != null ? Math.round(dto.cost) : undefined,
       },
     });
-    if (dto.price !== undefined && Number(prev.price) !== dto.price) {
+    if (newPrice !== undefined && Number(prev.price) !== newPrice) {
       await this.prisma.priceLog.create({
         data: {
           productId: id,
           oldPrice: prev.price,
-          newPrice: dto.price,
+          newPrice,
           reason: 'edición manual',
         },
       });
@@ -142,7 +152,8 @@ export class ProductsService {
     const factor = 1 + dto.percent / 100;
     await this.prisma.$transaction(
       products.flatMap((p) => {
-        const newPrice = Math.round(Number(p.price) * factor);
+        // CLP entero y nunca menor a $1
+        const newPrice = Math.max(Math.round(Number(p.price) * factor), 1);
         return [
           this.prisma.product.update({
             where: { id: p.id },
@@ -168,20 +179,32 @@ export class ProductsService {
       const text = buffer.toString('utf8');
       for (const line of text.split(/\r?\n/).slice(1)) {
         const [key, price] = line.split(/[;,]/).map((s) => s?.trim());
-        if (key && price && !isNaN(Number(price)))
-          rows.push({ key, price: Number(price) });
+        if (key && price) rows.push({ key, price: Number(price) });
       }
     } else {
       const wb = new ExcelJS.Workbook();
       await wb.xlsx.load(buffer as unknown as ArrayBuffer);
       const ws = wb.worksheets[0];
-      ws.eachRow((row, i) => {
+      ws?.eachRow((row, i) => {
         if (i === 1) return; // encabezado
         const key = String(row.getCell(1).value ?? '').trim();
         const price = Number(row.getCell(2).value);
-        if (key && !isNaN(price)) rows.push({ key, price });
+        if (key) rows.push({ key, price });
       });
     }
+    if (rows.length > 20_000)
+      throw new BadRequestException('El archivo tiene demasiadas filas (máximo 20.000)');
+    // Precios CLP enteros y válidos: una fila con precio 0, negativo o no
+    // numérico se rechaza completa (no se aplica nada) para evitar ventas a $0.
+    const invalid = rows.filter((r) => !Number.isFinite(r.price) || Math.round(r.price) < 1 || r.price > 100_000_000);
+    if (invalid.length)
+      throw new BadRequestException(
+        `Hay ${invalid.length} fila(s) con precio inválido (debe ser un entero ≥ 1), por ejemplo: ${invalid
+          .slice(0, 5)
+          .map((r) => r.key)
+          .join(', ')}. No se aplicó ningún cambio.`,
+      );
+    for (const r of rows) r.price = Math.round(r.price);
     if (!rows.length)
       throw new BadRequestException(
         'Archivo sin filas válidas. Formato esperado: columna 1 = SKU o código de barras, columna 2 = precio nuevo.',

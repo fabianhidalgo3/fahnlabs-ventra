@@ -28,8 +28,8 @@ export class PromotionsController {
   }
 
   @Get(':id')
-  get(@Param('id') id: string) {
-    return this.service.get(id);
+  get(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    return this.service.get(user.businessId, id);
   }
 
   @Roles('ADMIN')
@@ -40,13 +40,13 @@ export class PromotionsController {
 
   @Roles('ADMIN')
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdatePromotionDto) {
-    return this.service.update(id, dto);
+  update(@CurrentUser() user: JwtUser, @Param('id') id: string, @Body() dto: UpdatePromotionDto) {
+    return this.service.update(user.businessId, id, dto);
   }
 
   @Roles('ADMIN')
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.service.remove(id);
+  remove(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    return this.service.remove(user.businessId, id);
   }
 }

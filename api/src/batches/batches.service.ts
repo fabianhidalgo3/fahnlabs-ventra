@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 export type ExpiryLevel = 'vencido' | 'critico' | 'alerta' | 'proximo' | 'ok';
@@ -15,18 +15,28 @@ export function expiryLevel(days: number): ExpiryLevel {
 export class BatchesService {
   constructor(private prisma: PrismaService) {}
 
-  create(data: {
-    productId: string;
-    lotCode: string;
-    quantity: number;
-    expiresAt: string;
-  }) {
+  private async assertProduct(biz: string, productId: string) {
+    const p = await this.prisma.product.findFirst({ where: { id: productId, businessId: biz }, select: { id: true } });
+    if (!p) throw new NotFoundException('Producto no encontrado');
+  }
+
+  async create(
+    biz: string,
+    data: { productId: string; lotCode: string; quantity: number; expiresAt: string },
+  ) {
+    await this.assertProduct(biz, data.productId);
     return this.prisma.productBatch.create({
-      data: { ...data, expiresAt: new Date(data.expiresAt) },
+      data: {
+        productId: data.productId,
+        lotCode: data.lotCode.trim(),
+        quantity: data.quantity,
+        expiresAt: new Date(data.expiresAt),
+      },
     });
   }
 
-  listByProduct(productId: string) {
+  async listByProduct(biz: string, productId: string) {
+    await this.assertProduct(biz, productId);
     return this.prisma.productBatch.findMany({
       where: { productId },
       orderBy: { expiresAt: 'asc' },
@@ -47,7 +57,12 @@ export class BatchesService {
     });
   }
 
-  remove(id: string) {
+  async remove(biz: string, id: string) {
+    const batch = await this.prisma.productBatch.findFirst({
+      where: { id, product: { businessId: biz } },
+      select: { id: true },
+    });
+    if (!batch) throw new NotFoundException('Lote no encontrado');
     return this.prisma.productBatch.delete({ where: { id } });
   }
 }

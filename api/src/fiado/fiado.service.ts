@@ -84,13 +84,29 @@ export class FiadoService {
 
   async abonar(biz: string, id: string, amount: number, note?: string) {
     const monto = Math.round(Number(amount));
-    if (isNaN(monto) || monto <= 0) throw new BadRequestException('Monto de abono inválido');
-    const det = await this.detalle(biz, id);
-    if (monto > det.deuda)
-      throw new BadRequestException(`El abono ($${monto.toLocaleString('es-CL')}) supera la deuda ($${det.deuda.toLocaleString('es-CL')})`);
-    await this.prisma.creditPayment.create({
-      data: { customerId: id, amount: monto, note: note?.trim() || null },
-    });
+    if (!Number.isFinite(monto) || monto <= 0) throw new BadRequestException('Monto de abono inválido');
+    // Serializable: dos abonos simultáneos no pueden pasar ambos el control
+    // de deuda (uno se rechaza y se reintenta desde la UI).
+    await this.prisma.$transaction(
+      async (tx) => {
+        const c = await tx.customer.findFirst({
+          where: { id, businessId: biz },
+          select: {
+            sales: { where: { payment: 'FIADO', voidedAt: null }, select: { total: true } },
+            payments: { select: { amount: true } },
+          },
+        });
+        if (!c) throw new NotFoundException('Cliente no encontrado');
+        const deuda =
+          c.sales.reduce((s, v) => s + Number(v.total), 0) - c.payments.reduce((s, p) => s + Number(p.amount), 0);
+        if (monto > deuda)
+          throw new BadRequestException(`El abono ($${monto.toLocaleString('es-CL')}) supera la deuda ($${deuda.toLocaleString('es-CL')})`);
+        await tx.creditPayment.create({
+          data: { customerId: id, amount: monto, note: note?.trim().slice(0, 200) || null },
+        });
+      },
+      { isolationLevel: 'Serializable' },
+    );
     return this.detalle(biz, id);
   }
 }

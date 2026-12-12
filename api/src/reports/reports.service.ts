@@ -20,8 +20,9 @@ export type GroupBy = 'day' | 'week' | 'month';
 export class ReportsService {
   constructor(private prisma: PrismaService) {}
 
+  /** Rango de días en hora LOCAL del servidor (TZ=America/Santiago en producción). */
   private range(from?: string, to?: string) {
-    const start = from ? new Date(from) : new Date(new Date().toDateString());
+    const start = from ? new Date(from + 'T00:00:00') : new Date(new Date().toDateString());
     const end = to ? new Date(to + 'T23:59:59.999') : new Date();
     return { start, end };
   }
@@ -83,7 +84,9 @@ export class ReportsService {
   }
 
   async today(biz: string) {
-    const today = new Date().toISOString().slice(0, 10);
+    // Fecha LOCAL (toISOString daba el día UTC: en Chile, desde las 21:00 el
+    // "hoy" saltaba al día siguiente y el resumen del día quedaba incompleto).
+    const today = new Date().toLocaleDateString('sv-SE');
     const s = await this.summary(biz, today, today, 'day');
     const lastSales = await this.prisma.sale.findMany({
       where: { businessId: biz },

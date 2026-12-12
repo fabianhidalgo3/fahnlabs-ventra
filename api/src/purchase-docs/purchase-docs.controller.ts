@@ -21,6 +21,7 @@ import sharp from 'sharp';
 import { join } from 'path';
 import { mkdirSync } from 'fs';
 import { randomUUID } from 'crypto';
+import { MAX_UPLOAD } from '../products/products.controller';
 
 const UPLOADS = process.env.UPLOADS_DIR ?? './uploads';
 
@@ -42,7 +43,7 @@ export class PurchaseDocsController {
       ...(from || to
         ? {
             createdAt: {
-              gte: from ? new Date(from) : undefined,
+              gte: from ? new Date(from + 'T00:00:00') : undefined,
               lte: to ? new Date(to + 'T23:59:59') : undefined,
             },
           }
@@ -73,7 +74,7 @@ export class PurchaseDocsController {
 
   /** Registra una guía de despacho o factura a partir de su foto. */
   @Post()
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', MAX_UPLOAD))
   async create(
     @CurrentUser() user: JwtUser,
     @UploadedFile() file: Express.Multer.File,

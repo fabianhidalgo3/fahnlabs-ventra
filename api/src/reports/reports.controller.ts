@@ -21,7 +21,8 @@ export class ReportsController {
     @Query('to') to?: string,
     @Query('groupBy') groupBy?: GroupBy,
   ) {
-    return this.service.summary(user.businessId, from, to, groupBy ?? 'day');
+    const g: GroupBy = groupBy === 'week' || groupBy === 'month' ? groupBy : 'day';
+    return this.service.summary(user.businessId, from, to, g);
   }
 
   @Roles('ADMIN')

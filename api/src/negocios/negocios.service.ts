@@ -41,9 +41,10 @@ export class NegociosService {
     adminPassword: string;
   }) {
     if (!data.name?.trim()) throw new BadRequestException('Nombre del negocio requerido');
-    if (!data.adminName?.trim() || !data.adminEmail?.trim() || (data.adminPassword?.length ?? 0) < 6)
-      throw new BadRequestException('Administrador inicial: nombre, email y contraseña (mín. 6) son requeridos');
-    const emailUsado = await this.prisma.user.findUnique({ where: { email: data.adminEmail.trim() } });
+    if (!data.adminName?.trim() || !data.adminEmail?.trim() || (data.adminPassword?.length ?? 0) < 8)
+      throw new BadRequestException('Administrador inicial: nombre, email y contraseña (mín. 8) son requeridos');
+    data.adminEmail = data.adminEmail.trim().toLowerCase();
+    const emailUsado = await this.prisma.user.findUnique({ where: { email: data.adminEmail } });
     if (emailUsado) throw new BadRequestException('Ese email ya está registrado en el sistema');
 
     return this.prisma.business.create({
@@ -55,7 +56,7 @@ export class NegociosService {
         users: {
           create: {
             name: data.adminName.trim(),
-            email: data.adminEmail.trim(),
+            email: data.adminEmail,
             role: 'ADMIN',
             passwordHash: await bcrypt.hash(data.adminPassword, 10),
           },
@@ -83,17 +84,18 @@ export class NegociosService {
   async crearUsuario(negocioId: string, data: { name: string; email: string; password: string; role: 'ADMIN' | 'VENDEDOR' }) {
     const n = await this.prisma.business.findUnique({ where: { id: negocioId } });
     if (!n) throw new NotFoundException('Negocio no encontrado');
-    if (!data.name?.trim() || !data.email?.trim() || (data.password?.length ?? 0) < 6)
-      throw new BadRequestException('Nombre, email y contraseña (mín. 6) son requeridos');
+    if (!data.name?.trim() || !data.email?.trim() || (data.password?.length ?? 0) < 8)
+      throw new BadRequestException('Nombre, email y contraseña (mín. 8) son requeridos');
     if (!['ADMIN', 'VENDEDOR'].includes(data.role)) throw new BadRequestException('Rol inválido');
-    const emailUsado = await this.prisma.user.findUnique({ where: { email: data.email.trim() } });
+    data.email = data.email.trim().toLowerCase();
+    const emailUsado = await this.prisma.user.findUnique({ where: { email: data.email } });
     if (emailUsado) throw new BadRequestException('Ese email ya está registrado en el sistema');
 
     return this.prisma.user.create({
       data: {
         businessId: negocioId,
         name: data.name.trim(),
-        email: data.email.trim(),
+        email: data.email,
         role: data.role,
         passwordHash: await bcrypt.hash(data.password, 10),
       },

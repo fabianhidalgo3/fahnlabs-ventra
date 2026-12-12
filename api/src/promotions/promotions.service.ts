@@ -45,9 +45,9 @@ export class PromotionsService {
     });
   }
 
-  async get(id: string) {
-    const promo = await this.prisma.promotion.findUnique({
-      where: { id },
+  async get(biz: string, id: string) {
+    const promo = await this.prisma.promotion.findFirst({
+      where: { id, businessId: biz },
       include: {
         products: { include: { product: { select: { id: true, name: true } } } },
         category: { select: { id: true, name: true } },
@@ -77,8 +77,23 @@ export class PromotionsService {
       throw new BadRequestException('La promoción necesita productos o una categoría');
   }
 
+  /** Los productos y la categoría de una promo deben ser del mismo negocio. */
+  private async assertOwnRefs(biz: string, categoryId?: string | null, productIds?: string[]) {
+    if (categoryId) {
+      const cat = await this.prisma.category.findFirst({ where: { id: categoryId, businessId: biz } });
+      if (!cat) throw new NotFoundException('Categoría no encontrada');
+    }
+    if (productIds?.length) {
+      const unique = [...new Set(productIds)];
+      const count = await this.prisma.product.count({ where: { id: { in: unique }, businessId: biz } });
+      if (count !== unique.length) throw new NotFoundException('Algún producto de la promoción no existe');
+    }
+  }
+
   async create(biz: string, dto: CreatePromotionDto) {
     this.validateParams(dto, dto.type);
+    await this.assertOwnRefs(biz, dto.categoryId, dto.productIds);
+    if (dto.productIds) dto.productIds = [...new Set(dto.productIds)];
     return this.prisma.promotion.create({
       data: {
         businessId: biz,
@@ -104,8 +119,10 @@ export class PromotionsService {
     });
   }
 
-  async update(id: string, dto: UpdatePromotionDto) {
-    const existing = await this.get(id);
+  async update(biz: string, id: string, dto: UpdatePromotionDto) {
+    const existing = await this.get(biz, id);
+    await this.assertOwnRefs(biz, dto.categoryId, dto.productIds);
+    if (dto.productIds) dto.productIds = [...new Set(dto.productIds)];
     const type = dto.type ?? existing.type;
     // Para validar, completa con los valores existentes los campos no enviados
     const merged = {
@@ -149,8 +166,8 @@ export class PromotionsService {
   }
 
   /** Borrado definitivo: elimina la promo y su relación con productos. */
-  async remove(id: string) {
-    await this.get(id);
+  async remove(biz: string, id: string) {
+    await this.get(biz, id);
     await this.prisma.$transaction([
       this.prisma.promotionProduct.deleteMany({ where: { promotionId: id } }),
       this.prisma.promotion.delete({ where: { id } }),
@@ -159,8 +176,8 @@ export class PromotionsService {
   }
 
   /** Desactivar: la oferta queda apagada pero recuperable. */
-  async deactivate(id: string) {
-    await this.get(id);
+  async deactivate(biz: string, id: string) {
+    await this.get(biz, id);
     return this.prisma.promotion.update({
       where: { id },
       data: { active: false },

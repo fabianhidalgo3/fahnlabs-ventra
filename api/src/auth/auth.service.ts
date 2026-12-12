@@ -11,7 +11,11 @@ export class AuthService {
   ) {}
 
   async login(email: string, password: string) {
-    const user = await this.prisma.user.findUnique({ where: { email }, include: { business: true } });
+    // Insensible a mayúsculas: hay usuarios antiguos guardados con mayúsculas en el email
+    const user = await this.prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+      include: { business: true },
+    });
     if (!user || !user.active)
       throw new UnauthorizedException('Credenciales inválidas');
     const ok = await bcrypt.compare(password, user.passwordHash);

@@ -6,18 +6,26 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { DteProvider } from './dte.provider';
 import { PromotionsService } from '../promotions/promotions.service';
-import { Payment } from '@prisma/client';
+import { Payment, Role } from '@prisma/client';
 
-export interface CreateSaleInput {
+/**
+ * Tope del descuento manual que puede dar un VENDEDOR, en % del bruto
+ * (MAX_DESCUENTO_VENDEDOR_PCT, 10 por defecto, igual al botón mayor del POS).
+ * Un ADMIN puede descontar hasta el total. Evita ventas a $0 por la caja.
+ */
+const maxDescuentoVendedorPct = () => {
+  const v = Number(process.env.MAX_DESCUENTO_VENDEDOR_PCT ?? 10);
+  return Number.isFinite(v) && v >= 0 && v <= 100 ? v : 10;
+};
+
+/** Forma de la venta; se valida en CreateSaleDto (sales.controller.ts). */
+export type CreateSaleInput = {
   items: { productId?: string; barcode?: string; quantity: number }[];
   payment?: Payment;
-  /** Descuento en pesos sobre el total de la venta. */
   discount?: number;
-  /** Con cuánto paga el cliente (efectivo) para calcular vuelto. */
   tendered?: number;
-  /** Cliente del fiado (obligatorio cuando payment === FIADO). */
   customerId?: string;
-}
+};
 
 @Injectable()
 export class SalesService {
@@ -27,11 +35,19 @@ export class SalesService {
     private promotions: PromotionsService,
   ) {}
 
-  async create(biz: string, input: CreateSaleInput) {
+  async create(biz: string, input: CreateSaleInput, role: Role = 'VENDEDOR') {
     if (!input.items?.length)
       throw new BadRequestException('La venta necesita al menos un ítem');
     if (input.payment === 'FIADO' && !input.customerId)
       throw new BadRequestException('Una venta al fiado necesita un cliente');
+    // El cliente del fiado debe ser de ESTE negocio y estar activo.
+    if (input.payment === 'FIADO') {
+      const customer = await this.prisma.customer.findFirst({
+        where: { id: input.customerId, businessId: biz, active: true },
+        select: { id: true },
+      });
+      if (!customer) throw new NotFoundException('Cliente de fiado no encontrado');
+    }
 
     // Regla de caja: no se puede vender sin un turno abierto
     const cajaAbierta = await this.prisma.cashSession.findFirst({
@@ -62,15 +78,22 @@ export class SalesService {
           throw new NotFoundException(
             `Producto no encontrado: ${item.productId ?? item.barcode}`,
           );
-        if (product.stock < item.quantity)
-          throw new BadRequestException(
-            `Stock insuficiente de "${product.name}" (quedan ${product.stock})`,
-          );
+        if (!product.active)
+          throw new BadRequestException(`"${product.name}" está desactivado y no se puede vender`);
 
-        await tx.product.update({
-          where: { id: product.id },
+        // Descuento condicional: solo baja si TODAVÍA hay stock suficiente.
+        // Evita que dos ventas simultáneas del último producto dejen stock
+        // negativo (leer y luego escribir no es atómico).
+        const dec = await tx.product.updateMany({
+          where: { id: product.id, businessId: biz, stock: { gte: item.quantity } },
           data: { stock: { decrement: item.quantity } },
         });
+        if (dec.count === 0) {
+          const fresh = await tx.product.findUnique({ where: { id: product.id }, select: { stock: true } });
+          throw new BadRequestException(
+            `Stock insuficiente de "${product.name}" (quedan ${fresh?.stock ?? 0})`,
+          );
+        }
 
         const unitPrice = Number(product.price);
         lines.push({
@@ -97,6 +120,15 @@ export class SalesService {
       // Sale.discount guarda la suma: descuento manual + descuento por ofertas,
       // con el clamp existente al bruto.
       const manualDiscount = Math.max(Math.round(input.discount ?? 0), 0);
+      if (role === 'VENDEDOR') {
+        const pct = maxDescuentoVendedorPct();
+        // El tope se calcula sobre lo que queda tras las ofertas automáticas.
+        const tope = Math.floor(((bruto - promo.totalDiscount) * pct) / 100);
+        if (manualDiscount > tope)
+          throw new BadRequestException(
+            `El descuento manual máximo para un vendedor es ${pct} % ($${tope.toLocaleString('es-CL')}). Pide a un administrador que lo autorice.`,
+          );
+      }
       const discount = Math.min(manualDiscount + promo.totalDiscount, bruto);
       const total = bruto - discount;
       const neto = Math.round(total / 1.19);
@@ -161,7 +193,7 @@ export class SalesService {
       where: {
         businessId: biz,
         createdAt: {
-          gte: params.from ? new Date(params.from) : undefined,
+          gte: params.from ? new Date(params.from + 'T00:00:00') : undefined,
           lte: params.to ? new Date(params.to + 'T23:59:59') : undefined,
         },
       },

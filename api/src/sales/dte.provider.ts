@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { join } from 'path';
 import { mkdirSync, createWriteStream } from 'fs';
+import { randomUUID } from 'crypto';
 import {
   VENTRA_LOGO_SVG,
   VENTRA_BLUE,
@@ -52,7 +53,10 @@ export class DteSimuladoProvider extends DteProvider {
 
   async emitirBoleta(d: BoletaData) {
     mkdirSync(join(UPLOADS, 'boletas'), { recursive: true });
-    const rel = `/uploads/boletas/boleta-${d.folio}.pdf`;
+    // El UUID hace el enlace no adivinable: se comparte por WhatsApp sin login,
+    // pero nadie puede recorrer folios para bajar boletas ajenas.
+    const file = `boleta-${d.folio}-${randomUUID()}.pdf`;
+    const rel = `/uploads/boletas/${file}`;
 
     // Fila etiqueta/valor para la sección de totales (alineada a la derecha)
     const totalRow = (
@@ -245,7 +249,7 @@ export class DteSimuladoProvider extends DteProvider {
     });
 
     await new Promise<void>((resolve, reject) => {
-      const stream = createWriteStream(join(UPLOADS, 'boletas', `boleta-${d.folio}.pdf`));
+      const stream = createWriteStream(join(UPLOADS, 'boletas', file));
       doc.pipe(stream);
       doc.end();
       stream.on('finish', () => resolve());

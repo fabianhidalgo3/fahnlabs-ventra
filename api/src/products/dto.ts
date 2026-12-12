@@ -5,12 +5,17 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  IsNotEmpty,
+  Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CreateProductDto {
   @IsString()
+  @IsNotEmpty({ message: 'El nombre es obligatorio' })
+  @MaxLength(120)
   name!: string;
 
   @IsOptional()
@@ -27,7 +32,8 @@ export class CreateProductDto {
 
   @Type(() => Number)
   @IsNumber()
-  @IsPositive()
+  @Min(1, { message: 'El precio debe ser de al menos $1' })
+  @Max(100_000_000)
   price!: number;
 
   @IsOptional()
@@ -65,7 +71,8 @@ export class UpdateProductDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
-  @IsPositive()
+  @Min(1, { message: 'El precio debe ser de al menos $1' })
+  @Max(100_000_000)
   price?: number;
 
   @IsOptional()
@@ -98,6 +105,8 @@ export class UpdateProductDto {
 export class BulkPercentDto {
   @Type(() => Number)
   @IsNumber()
+  @Min(-90, { message: 'El ajuste no puede bajar los precios más de 90 %' })
+  @Max(500, { message: 'El ajuste no puede subir los precios más de 500 %' })
   percent!: number;
 
   @IsOptional()

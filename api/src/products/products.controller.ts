@@ -25,6 +25,8 @@ import { join } from 'path';
 import { mkdirSync } from 'fs';
 
 const UPLOADS = process.env.UPLOADS_DIR ?? './uploads';
+/** Tamaño máximo de archivos subidos (fotos, planillas de precios). */
+export const MAX_UPLOAD = { limits: { fileSize: 10 * 1024 * 1024, files: 1 } };
 
 @Controller('products')
 export class ProductsController {
@@ -48,7 +50,8 @@ export class ProductsController {
   @Roles('ADMIN')
   @Post('categories')
   createCategory(@CurrentUser() user: JwtUser, @Body('name') name: string) {
-    if (!name?.trim()) throw new BadRequestException('name requerido');
+    if (typeof name !== 'string' || !name.trim()) throw new BadRequestException('El nombre es obligatorio');
+    if (name.trim().length > 60) throw new BadRequestException('El nombre puede tener como máximo 60 caracteres');
     return this.service.createCategory(user.businessId, name.trim());
   }
 
@@ -88,7 +91,7 @@ export class ProductsController {
 
   @Roles('ADMIN')
   @Post('price-import')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', MAX_UPLOAD))
   bulkImport(@CurrentUser() user: JwtUser, @UploadedFile() file: Express.Multer.File) {
     if (!file) throw new BadRequestException('Archivo requerido (campo file)');
     return this.service.bulkImport(user.businessId, file.buffer, file.originalname);
@@ -96,15 +99,18 @@ export class ProductsController {
 
   @Roles('ADMIN')
   @Post(':id/image')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', MAX_UPLOAD))
   async uploadImage(
     @CurrentUser() user: JwtUser,
     @Param('id') id: string,
     @UploadedFile() file: Express.Multer.File,
   ) {
     if (!file) throw new BadRequestException('Archivo requerido (campo file)');
+    // Primero se confirma que el producto es de este negocio (404 si no):
+    // así el id de la URL nunca llega al nombre de archivo sin validar.
+    const product = await this.service.get(user.businessId, id);
     mkdirSync(join(UPLOADS, 'products'), { recursive: true });
-    const filename = `${id}.webp`;
+    const filename = `${product.id}.webp`;
     await sharp(file.buffer)
       .resize(800, 800, { fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 82 })

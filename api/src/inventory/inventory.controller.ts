@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { InventoryService } from './inventory.service';
-import { CurrentUser } from '../auth/auth.decorators';
+import { CurrentUser, Roles } from '../auth/auth.decorators';
 import type { JwtUser } from '../auth/auth.decorators';
 
 @Controller('inventory/counts')
@@ -28,9 +28,14 @@ export class InventoryController {
     @Param('id') id: string,
     @Body() body: { barcode: string; qty?: number },
   ) {
-    return this.service.scan(user.businessId, id, body.barcode, body.qty ?? 1);
+    const qty = body.qty ?? 1;
+    if (!Number.isInteger(qty) || qty < 1 || qty > 10_000 || typeof body.barcode !== 'string')
+      throw new BadRequestException('Escaneo inválido: código requerido y cantidad entera entre 1 y 10.000');
+    return this.service.scan(user.businessId, id, body.barcode, qty);
   }
 
+  /** Cerrar aplicando el conteo reescribe el stock: solo administradores. */
+  @Roles('ADMIN')
   @Post(':id/close')
   close(@CurrentUser() user: JwtUser, @Param('id') id: string, @Body('apply') apply?: boolean) {
     return this.service.close(user.businessId, id, apply ?? false);
